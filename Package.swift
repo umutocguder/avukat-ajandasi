@@ -25,7 +25,10 @@ let package = Package(
         .target(
             name: "AvukatAjandasi",
             dependencies: [],
-            path: "Sources/AvukatAjandasi"
+            path: "Sources/AvukatAjandasi",
+            resources: [
+                .process("GoogleService-Info.plist")
+            ]
         ),
         .testTarget(
             name: "AvukatAjandasiTests",

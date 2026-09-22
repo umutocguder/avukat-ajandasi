@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Created by 11hopem (11 Hopem Software Ltd. Şti.) -->
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyDzrpB6HxJFyi6qBtjldlS9OcJrGuJwF8s</string>
+	<key>GCM_SENDER_ID</key>
+	<string>691994382715</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.11hopem.avukatajandasi</string>
+	<key>PROJECT_ID</key>
+	<string>hopem-software-cloud</string>
+	<key>STORAGE_BUCKET</key>
+	<string>hopem-software-cloud.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:691994382715:ios:c0b9b10ad64a2e0f232dde</string>
+</dict>
+</plist>

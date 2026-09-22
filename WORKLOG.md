@@ -36,12 +36,16 @@ Kullanıcının avukat olan kız arkadaşı için; günlük dava takibi, duruşm
 - `Tests/AvukatAjandasiTests/`: Kapsamlı birim testleri.
 
 #### Mevcut Durum ve Doğrulama
-- 5 zorunlu dosya oluşturuldu.
-- Kaynak kodları ve test suite yazılıyor.
+- **Tüm Dosyalar Oluşturuldu**: 5 zorunlu dosya (`AGENTS.md`, `CLAUDE.md`, `README.md`, `WORKLOG.md`, `.gitignore`) ve Swift modülleri eksiksiz kuruldu.
+- **Birim Testleri**: `swift test` ile çalıştırılan 16 testin tamamı (%100) başarıyla geçti (0 failure, 0 error).
+  - `DeadlineCalculatorTests`: HMK m. 104 Adli Tatil uzama kuralı, 14 günlük istinaf, hafta sonu devirleri ve resmi tatil testleri doğrulandı.
+  - `CaseManagerTests`: Dava ekleme, güncelleme, silme, duruşma sıralama, filtreleme testleri doğrulandı.
+  - `TelemetryTests`: KVKK & TCKN/Telefon regex veri maskeleme, yerel JSONL loglama ve Firebase konfigürasyon doğrulamaları geçti.
+  - `WhatsAppConsultantTests`: Telefon numarası formatlama ve deep link oluşturma testleri doğrulandı.
+- **Git & GitHub**: Proje `git init` yapıldı, commit atıldı ve özel GitHub reposuna (`https://github.com/umutocguder/avukat-ajandasi.git`) pushlandı.
+- **Antigravity Proje Kaydı**: `~/.gemini/config/projects/99888df4-a36e-4f04-8d36-0973576d00c6.json` oluşturuldu, Projects menüsünde tanımlandı.
+- **Firebase Kaydı**: `hopem-software-cloud` projesine iOS App ID `1:691994382715:ios:c0b9b10ad64a2e0f232dde` ile kaydedildi ve `GoogleService-Info.plist` projeye eklendi.
 
 #### Sıradaki Adımlar
-1. SPM `Package.swift` ve Swift kaynak kodlarının tamamlanması.
-2. `swift test` ile %100 birim testlerinin koşturulması ve doğrulanması.
-3. Git reposunun ilklendirilmesi, commit atılması ve GitHub'a private repo olarak pushlanması.
-4. `~/.gemini/config/projects/` altına projenin kaydedilmesi.
-5. Firebase projesine iOS Bundle ID kaydı.
+1. Kullanıcının kız arkadaşının iPhone'una Xcode üzerinden yükleme yapılabilmesi için kullanıcıya rehber sunulması.
+2. İsteğe bağlı ek dava türü veya mahkeme şablonları geliştirmeleri.
