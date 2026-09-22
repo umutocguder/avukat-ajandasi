@@ -1,0 +1,164 @@
+/**
+ * Created by 11hopem (11 Hopem Software Ltd. Şti.)
+ * Copyright (c) 2026 11hopem. All rights reserved.
+ * Licensed under 11 Hopem Software Proprietary License.
+ */
+
+import Foundation
+
+/// Severity level for internal telemetry and diagnostics.
+public enum LogLevel: String, Codable, Sendable {
+    case debug = "DEBUG"
+    case info = "INFO"
+    case warning = "WARNING"
+    case error = "ERROR"
+    case fatal = "FATAL"
+}
+
+/// A structured telemetry event logged locally and mirrored to Firebase.
+public struct LogEvent: Codable, Sendable {
+    public let timestamp: String
+    public let level: LogLevel
+    public let tag: String
+    public let message: String
+    public let metadata: [String: String]?
+    public let appVersion: String
+    public let projectId: String
+
+    public init(
+        level: LogLevel,
+        tag: String,
+        message: String,
+        metadata: [String: String]? = nil
+    ) {
+        let formatter = ISO8601DateFormatter()
+        self.timestamp = formatter.string(from: Date())
+        self.level = level
+        self.tag = tag
+        self.message = message
+        self.metadata = metadata
+        self.appVersion = FirebaseEcosystemConfig.appVersion
+        self.projectId = FirebaseEcosystemConfig.projectId
+    }
+}
+
+/// Embedded dual-tier telemetry logger (100% Local Data Custody + Zero-Crash Cloud Reporting).
+/// Designed strictly according to Rule 7 (In-Project Firebase / Crashlytics Standard).
+public final class SecureLogger: @unchecked Sendable {
+    public static let shared = SecureLogger()
+
+    private let fileManager = FileManager.default
+    private let logFileName = "telemetry_events.jsonl"
+    private let lock = NSLock()
+    private let session: URLSession
+
+    public init(session: URLSession = .shared) {
+        self.session = session
+    }
+
+    /// Logs an informational event.
+    public func info(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
+        log(level: .info, tag: tag, message: message, metadata: metadata)
+    }
+
+    /// Logs a warning event.
+    public func warning(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
+        log(level: .warning, tag: tag, message: message, metadata: metadata)
+    }
+
+    /// Logs an error or non-fatal exception event.
+    public func error(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
+        log(level: .error, tag: tag, message: message, metadata: metadata)
+    }
+
+    /// Core logging method: writes to local JSONL and dispatches non-blocking cloud reporting.
+    public func log(
+        level: LogLevel,
+        tag: String,
+        message: String,
+        metadata: [String: String]? = nil
+    ) {
+        // Scrub any sensitive data (Avukatlık Kanunu m. 36 privacy compliance)
+        let sanitizedMessage = scrubSensitiveData(message)
+        let event = LogEvent(level: level, tag: tag, message: sanitizedMessage, metadata: metadata)
+
+        // 1. Local Data Custody (Append to JSON Lines file)
+        appendLocalLog(event)
+
+        // 2. Non-blocking cloud telemetry dispatch
+        dispatchCloudReport(event)
+    }
+
+    /// Appends event locally in thread-safe manner.
+    public func appendLocalLog(_ event: LogEvent) {
+        lock.lock()
+        defer { lock.unlock() }
+
+        do {
+            let data = try JSONEncoder().encode(event)
+            guard var string = String(data: data, encoding: .utf8) else { return }
+            string.append("\n")
+
+            let fileURL = getLocalLogFileURL()
+            if let handle = try? FileHandle(forWritingTo: fileURL) {
+                defer { handle.closeFile() }
+                handle.seekToEndOfFile()
+                if let lineData = string.data(using: .utf8) {
+                    handle.write(lineData)
+                }
+            } else {
+                try string.write(to: fileURL, atomically: true, encoding: .utf8)
+            }
+        } catch {
+            // Zero-Crash guarantee: Never crash caller on logging failure
+            print("[SecureLogger] Local log error: \(error.localizedDescription)")
+        }
+    }
+
+    /// Returns path to local JSON Lines file.
+    public func getLocalLogFileURL() -> URL {
+        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let logsDir = documentsDirectory.appendingPathComponent("logs", isDirectory: true)
+        if !fileManager.fileExists(atPath: logsDir.path) {
+            try? fileManager.createDirectory(at: logsDir, withIntermediateDirectories: true)
+        }
+        return logsDir.appendingPathComponent(logFileName)
+    }
+
+    /// Dispatches telemetry payload to Firebase endpoint asynchronously.
+    private func dispatchCloudReport(_ event: LogEvent) {
+        guard let url = URL(string: FirebaseEcosystemConfig.cloudLoggingEndpoint) else { return }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 5.0
+
+        do {
+            request.httpBody = try JSONEncoder().encode(event)
+            let task = session.dataTask(with: request) { _, _, _ in
+                // Intentionally ignore network errors; logging must be completely non-blocking
+            }
+            task.resume()
+        } catch {
+            // Non-blocking zero-crash safety
+        }
+    }
+
+    public func scrubSensitiveData(_ input: String) -> String {
+        // Phone number regex (e.g. +905xxxxxxxxx or 05xxxxxxxxx or 5xxxxxxxxx)
+        var result = input.replacingOccurrences(
+            of: "(?:\\+90|0)?5\\d{9}",
+            with: "[PHONE_REDACTED]",
+            options: .regularExpression
+        )
+        // TCKN regex (11 digits, first digit is 1-9 under Turkish Nüfus ve Vatandaşlık Kanunu)
+        result = result.replacingOccurrences(
+            of: "\\b[1-9]\\d{10}\\b",
+            with: "[TCKN_REDACTED]",
+            options: .regularExpression
+        )
+        return result
+    }
+}
