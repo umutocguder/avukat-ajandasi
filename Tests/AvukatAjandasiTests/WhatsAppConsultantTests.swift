@@ -56,4 +56,44 @@ final class WhatsAppConsultantTests: XCTestCase {
         XCTAssertTrue(urlString.hasPrefix("https://wa.me/905321112233?text="))
         XCTAssertTrue(urlString.contains("%20") || urlString.contains("+"))
     }
+
+    func testWhatsAppMessageWithNextHearingDate() {
+        let nextDate = Date().addingTimeInterval(86400 * 30)
+        let msg = consultant.generateHearingUpdateMessage(
+            clientName: "Ayşe Hanım",
+            courtName: "İstanbul 2. Aile Mahkemesi",
+            fileNumber: "2026/12 E.",
+            ordersSummary: "Tanıklar dinlendi.",
+            nextHearingDate: nextDate,
+            attorneyName: "Av. Elif"
+        )
+
+        XCTAssertTrue(msg.contains("Sayın Ayşe Hanım"))
+        XCTAssertTrue(msg.contains("Bir Sonraki Duruşma Günü:"))
+        XCTAssertTrue(msg.contains("Av. Elif"))
+    }
+
+    func testWhatsAppMessageDefaultSummaryWhenEmpty() {
+        let msg = consultant.generateHearingUpdateMessage(
+            clientName: "Ahmet Bey",
+            courtName: "Bakırköy 1. Asliye Hukuk",
+            fileNumber: "2026/77 E.",
+            ordersSummary: ""
+        )
+
+        XCTAssertTrue(msg.contains("Duruşma tutanağı tanzim edilmiş olup"))
+    }
+
+    func testWhatsAppURLWithSpecialCharacters() {
+        let url = consultant.createWhatsAppURL(
+            phoneNumber: "+905331234567",
+            messageText: "Duruşma günü: Şahitler çağrılacak & keşif yapılacak (Önemli!)"
+        )
+
+        XCTAssertNotNil(url)
+        let urlStr = url?.absoluteString ?? ""
+        XCTAssertTrue(urlStr.hasPrefix("https://wa.me/905331234567"))
+        // URL should not contain raw unencoded spaces
+        XCTAssertFalse(urlStr.contains(" "))
+    }
 }

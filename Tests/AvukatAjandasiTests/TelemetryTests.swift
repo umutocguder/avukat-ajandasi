@@ -48,4 +48,48 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(FirebaseEcosystemConfig.projectId, "hopem-software-cloud")
         XCTAssertEqual(FirebaseEcosystemConfig.bundleId, "com.11hopem.avukatajandasi")
     }
+
+    func testLogLevelsAndMethods() {
+        logger.debug("Debug message", tag: "Test")
+        logger.warning("Warning message", tag: "Test")
+        logger.error("Error message", tag: "Test")
+
+        let logFileURL = logger.getLocalLogFileURL()
+        if let content = try? String(contentsOf: logFileURL, encoding: .utf8) {
+            XCTAssertTrue(content.contains("Debug message"))
+            XCTAssertTrue(content.contains("Warning message"))
+            XCTAssertTrue(content.contains("Error message"))
+        } else {
+            XCTFail("Could not read local log file")
+        }
+    }
+
+    func testLogEventJSONCodableRoundTrip() throws {
+        let event = LogEvent(
+            level: .warning,
+            tag: "Network",
+            message: "CELSE timeout handled gracefully",
+            metadata: ["retryCount": "2"]
+        )
+
+        let data = try JSONEncoder().encode(event)
+        let decoded = try JSONDecoder().decode(LogEvent.self, from: data)
+
+        XCTAssertEqual(decoded.level, .warning)
+        XCTAssertEqual(decoded.tag, "Network")
+        XCTAssertEqual(decoded.message, "CELSE timeout handled gracefully")
+        XCTAssertEqual(decoded.metadata?["retryCount"], "2")
+        XCTAssertEqual(decoded.projectId, FirebaseEcosystemConfig.projectId)
+    }
+
+    func testScrubSensitiveDataEmailAndEdgeCases() {
+        let input = "İletişim: avukat@ornek.com ve TCKN 98765432109, tel +90 532 999 88 77"
+        let scrubbed = logger.scrubSensitiveData(input)
+
+        XCTAssertFalse(scrubbed.contains("avukat@ornek.com"))
+        XCTAssertFalse(scrubbed.contains("98765432109"))
+        XCTAssertTrue(scrubbed.contains("[EMAIL_REDACTED]"))
+        XCTAssertTrue(scrubbed.contains("[TCKN_REDACTED]"))
+        XCTAssertTrue(scrubbed.contains("[PHONE_REDACTED]"))
+    }
 }

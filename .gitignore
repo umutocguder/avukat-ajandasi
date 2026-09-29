@@ -18,6 +18,7 @@ xcuserdata/
 *.xcuserstate
 *.xcscmblueprint
 .build/
+.swiftpm/
 Package.resolved
 
 # Environment & Secrets

@@ -56,6 +56,11 @@ public final class SecureLogger: @unchecked Sendable {
         self.session = session
     }
 
+    /// Logs a debug event.
+    public func debug(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
+        log(level: .debug, tag: tag, message: message, metadata: metadata)
+    }
+
     /// Logs an informational event.
     public func info(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
         log(level: .info, tag: tag, message: message, metadata: metadata)
@@ -147,8 +152,20 @@ public final class SecureLogger: @unchecked Sendable {
     }
 
     public func scrubSensitiveData(_ input: String) -> String {
-        // Phone number regex (e.g. +905xxxxxxxxx or 05xxxxxxxxx or 5xxxxxxxxx)
+        // Email address regex
         var result = input.replacingOccurrences(
+            of: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+            with: "[EMAIL_REDACTED]",
+            options: .regularExpression
+        )
+        // Formatted phone number regex (e.g. +90 532 999 88 77 or 05321112233)
+        result = result.replacingOccurrences(
+            of: "(?:\\+?90[\\s.-]?)?(?:0[\\s.-]?)?5\\d{2}[\\s.-]?\\d{3}[\\s.-]?\\d{2}[\\s.-]?\\d{2}",
+            with: "[PHONE_REDACTED]",
+            options: .regularExpression
+        )
+        // Unformatted phone number fallback
+        result = result.replacingOccurrences(
             of: "(?:\\+90|0)?5\\d{9}",
             with: "[PHONE_REDACTED]",
             options: .regularExpression

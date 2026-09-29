@@ -113,8 +113,8 @@ public struct CaseDetailView: View {
                     .fontWeight(.bold)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.blue.opacity(0.12))
-                    .foregroundColor(.blue)
+                    .background(Color.pinkPrimary.opacity(0.12))
+                    .foregroundColor(.pinkPrimary)
                     .clipShape(Capsule())
             }
 
@@ -251,7 +251,7 @@ public struct CaseDetailView: View {
                             Text(hearing.formattedTime)
                                 .font(.subheadline)
                                 .fontWeight(.bold)
-                                .foregroundColor(.blue)
+                                .foregroundColor(.pinkPrimary)
                         }
                         if !hearing.courtroom.isEmpty {
                             Text("Salon: \(hearing.courtroom)")

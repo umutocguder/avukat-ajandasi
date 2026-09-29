@@ -126,4 +126,136 @@ final class CaseManagerTests: XCTestCase {
         XCTAssertEqual(manager.filteredCases.count, 1)
         XCTAssertEqual(manager.filteredCases.first?.clientName, "Sezen Aksu")
     }
+
+    func testDeadlineCRUDAndToggle() {
+        let caseId = UUID()
+        let testCase = CaseFile(
+            id: caseId,
+            fileNumber: "2026/300 E.",
+            courtName: "İstanbul 12. Asliye Hukuk",
+            clientName: "Murat Can"
+        )
+        manager.addCase(testCase)
+
+        let d1 = LegalDeadline(
+            caseId: caseId,
+            title: "Bilirkişi İtiraz",
+            deadlineType: .civilExpertObjection,
+            serviceDate: Date(),
+            statutoryDurationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calculatedDueDate: Date().addingTimeInterval(86400 * 14)
+        )
+
+        manager.addDeadline(to: caseId, deadline: d1)
+        XCTAssertEqual(manager.cases.first?.deadlines.count, 1)
+        XCTAssertFalse(manager.cases.first?.deadlines.first?.isCompleted ?? true)
+
+        // Toggle completion
+        manager.toggleDeadline(caseId: caseId, deadlineId: d1.id)
+        XCTAssertTrue(manager.cases.first?.deadlines.first?.isCompleted ?? false)
+
+        // Toggle back
+        manager.toggleDeadline(caseId: caseId, deadlineId: d1.id)
+        XCTAssertFalse(manager.cases.first?.deadlines.first?.isCompleted ?? true)
+    }
+
+    func testAllUpcomingDeadlinesSorting() {
+        let caseId = UUID()
+        let testCase = CaseFile(
+            id: caseId,
+            fileNumber: "2026/301 E.",
+            courtName: "İzmir 2. Ticaret",
+            clientName: "Mert Taş"
+        )
+        manager.addCase(testCase)
+
+        let d1 = LegalDeadline(
+            caseId: caseId,
+            title: "Daha İleri Süre",
+            deadlineType: .civilAppeal,
+            serviceDate: Date(),
+            statutoryDurationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calculatedDueDate: Date().addingTimeInterval(86400 * 10)
+        )
+        let d2 = LegalDeadline(
+            caseId: caseId,
+            title: "Daha Yakın Süre",
+            deadlineType: .enforcementBillObjection,
+            serviceDate: Date(),
+            statutoryDurationDays: 5,
+            isSubjectToJudicialRecess: false,
+            calculatedDueDate: Date().addingTimeInterval(86400 * 3)
+        )
+        let dCompleted = LegalDeadline(
+            caseId: caseId,
+            title: "Tamamlanan Süre",
+            deadlineType: .criminalAppeal,
+            serviceDate: Date(),
+            statutoryDurationDays: 7,
+            isSubjectToJudicialRecess: true,
+            calculatedDueDate: Date().addingTimeInterval(86400 * 1),
+            isCompleted: true
+        )
+
+        manager.addDeadline(to: caseId, deadline: d1)
+        manager.addDeadline(to: caseId, deadline: d2)
+        manager.addDeadline(to: caseId, deadline: dCompleted)
+
+        let upcoming = manager.allUpcomingDeadlines
+        // Completed deadline should be excluded
+        XCTAssertEqual(upcoming.count, 2)
+        // d2 (3 days) must come before d1 (10 days)
+        XCTAssertEqual(upcoming.first?.id, d2.id)
+    }
+
+    func testUpdateHearing() {
+        let caseId = UUID()
+        let testCase = CaseFile(
+            id: caseId,
+            fileNumber: "2026/302 E.",
+            courtName: "Ankara 5. İş",
+            clientName: "Burak Alp"
+        )
+        manager.addCase(testCase)
+
+        let hearing = Hearing(
+            caseId: caseId,
+            courtName: testCase.courtName,
+            fileNumber: testCase.fileNumber,
+            clientName: testCase.clientName,
+            date: Date().addingTimeInterval(86400),
+            courtroom: "Salon 1",
+            status: .scheduled
+        )
+        manager.addHearing(to: caseId, hearing: hearing)
+
+        var updated = hearing
+        updated.courtroom = "Salon 9 (Değişti)"
+        updated.status = .attended
+        manager.updateHearing(in: caseId, hearing: updated)
+
+        let savedHearing = manager.cases.first?.hearings.first
+        XCTAssertEqual(savedHearing?.courtroom, "Salon 9 (Değişti)")
+        XCTAssertEqual(savedHearing?.status, .attended)
+    }
+
+    func testDiskPersistenceRoundTrip() {
+        let testCase = CaseFile(
+            fileNumber: "2026/999 E.",
+            courtName: "Yargıtay 9. Hukuk Dairesi",
+            clientName: "Test Müvekkil",
+            notes: "Kalıcı veri testi"
+        )
+        manager.addCase(testCase)
+        manager.saveToDisk()
+
+        // Create new manager instance and load
+        let newManager = CaseManager(preloadSampleDataIfEmpty: false)
+        XCTAssertTrue(newManager.cases.contains(where: { $0.fileNumber == "2026/999 E." }))
+
+        // Clean up
+        manager.deleteCase(id: testCase.id)
+    }
 }

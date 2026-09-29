@@ -45,6 +45,9 @@ public struct CaseListView: View {
                             } label: {
                                 CaseRowCell(caseFile: caseFile)
                             }
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                         }
                         .onDelete(perform: deleteCases)
                     }
@@ -83,7 +86,7 @@ public struct CaseListView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
         }
-        .background(Color.cardBackground)
+        .background(Color.appBackground)
     }
 
     private func deleteCases(at offsets: IndexSet) {
@@ -103,12 +106,15 @@ struct FilterPill: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline)
-                .fontWeight(isSelected ? .semibold : .regular)
+                .fontWeight(isSelected ? .bold : .semibold)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(isSelected ? Color.blue : Color.gray.opacity(0.15))
-                .foregroundColor(isSelected ? .white : .primary)
+                .padding(.vertical, 7)
+                .background(isSelected ? Color.pinkPrimary : Color.chipBackground)
+                .foregroundColor(isSelected ? .white : .textPrimary)
                 .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(isSelected ? Color.clear : Color.cardBorder, lineWidth: 1)
+                )
         }
         .buttonStyle(.plain)
     }
@@ -121,36 +127,36 @@ struct CaseRowCell: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(caseFile.fileNumber)
-                    .font(.headline)
+                    .font(.headline.weight(.bold))
+                    .foregroundColor(.textPrimary)
                 Spacer()
                 Text(caseFile.caseType.rawValue)
-                    .font(.caption2)
-                    .fontWeight(.semibold)
+                    .font(.caption2.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(Color.blue.opacity(0.12))
-                    .foregroundColor(.blue)
+                    .background(Color.pinkPrimary.opacity(0.15))
+                    .foregroundColor(.pinkPrimary)
                     .clipShape(Capsule())
             }
 
             Text(caseFile.courtName)
                 .font(.subheadline)
-                .foregroundColor(.secondary)
+                .foregroundColor(.textSecondary)
 
             HStack {
                 Label(caseFile.clientName, systemImage: "person.fill")
-                    .font(.caption)
-                    .fontWeight(.medium)
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.textPrimary)
                 Text("(\(caseFile.clientRole.rawValue))")
                     .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.textSecondary)
                 Spacer()
                 Text(caseFile.currentStage.rawValue)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.textSecondary)
             }
         }
-        .padding(.vertical, 4)
+        .pinkCardStyle()
     }
 }
 

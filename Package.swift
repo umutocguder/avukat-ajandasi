@@ -27,7 +27,8 @@ let package = Package(
             dependencies: [],
             path: "Sources/AvukatAjandasi",
             resources: [
-                .process("GoogleService-Info.plist")
+                .process("GoogleService-Info.plist"),
+                .process("Assets.xcassets")
             ]
         ),
         .testTarget(

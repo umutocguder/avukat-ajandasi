@@ -6,114 +6,137 @@
 
 import SwiftUI
 
-/// Main application entry point for Avukat Ajandası (LexiLaw).
-/// Protects case data with Biometric Privacy Shield (Avukatlık Kanunu m. 36).
+/// Main application entry point for 'elifi seviyorum' (Avukat Ajandası).
 public struct MainTabView: View {
     @StateObject private var caseManager = CaseManager()
-    @StateObject private var authService = BiometricAuthService()
-    @Environment(\.scenePhase) private var scenePhase
 
     public init() {}
 
     public var body: some View {
-        ZStack {
-            if authService.isUnlocked {
-                TabView {
-                    DashboardView(caseManager: caseManager)
-                        .tabItem {
-                            Label("Özet", systemImage: "briefcase.fill")
-                        }
-
-                    CaseListView(caseManager: caseManager)
-                        .tabItem {
-                            Label("Davalar", systemImage: "folder.fill")
-                        }
-
-                    HearingCalendarView(caseManager: caseManager)
-                        .tabItem {
-                            Label("Duruşmalar", systemImage: "calendar")
-                        }
-
-                    DeadlineCalculatorView(caseManager: caseManager)
-                        .tabItem {
-                            Label("Süre Motoru", systemImage: "hourglass")
-                        }
+        TabView {
+            DashboardView(caseManager: caseManager)
+                .tabItem {
+                    Label("Özet", systemImage: "sparkles")
                 }
-            } else {
-                BiometricLockScreenView(authService: authService)
-            }
+
+            CaseListView(caseManager: caseManager)
+                .tabItem {
+                    Label("Davalar", systemImage: "folder.fill")
+                }
+
+            HearingCalendarView(caseManager: caseManager)
+                .tabItem {
+                    Label("Duruşmalar", systemImage: "calendar")
+                }
+
+            AppointmentsView(caseManager: caseManager)
+                .tabItem {
+                    Label("Randevular", systemImage: "person.crop.calendar.fill")
+                }
+
+            DeadlineCalculatorView(caseManager: caseManager)
+                .tabItem {
+                    Label("Süre Motoru", systemImage: "hourglass")
+                }
         }
-        .onChange(of: scenePhase) { _, newPhase in
-            if newPhase == .background {
-                authService.lockImmediately()
-            }
-        }
-        .task {
-            _ = await authService.authenticate()
-        }
+        .tint(Color.pinkPrimary)
     }
 }
 
-/// Dedicated Face ID / Touch ID privacy barrier screen.
+/// High-contrast romantic pink cover and biometric privacy screen.
 struct BiometricLockScreenView: View {
     @ObservedObject var authService: BiometricAuthService
 
     var body: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        ZStack {
+            LinearGradient.pinkCoverGradient
+                .ignoresSafeArea()
 
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 72))
-                .foregroundColor(.blue)
+            VStack(spacing: 24) {
+                Spacer()
 
-            VStack(spacing: 8) {
-                Text("Avukat Ajandası")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                Text("Avukatlık Sırrı ve Biyometrik Güvenlik Kalkanı")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
+                // Cover Hero Icon
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(0.18))
+                        .frame(width: 120, height: 120)
 
-            if let error = authService.errorMessage {
-                Text(error)
-                    .font(.caption)
-                    .foregroundColor(.red)
+                    Image(systemName: "heart.circle.fill")
+                        .font(.system(size: 84))
+                        .foregroundColor(.white)
+                        .shadow(color: Color.black.opacity(0.25), radius: 8, x: 0, y: 4)
+                }
+
+                VStack(spacing: 10) {
+                    Text("elifi seviyorum")
+                        .font(.system(size: 38, weight: .heavy, design: .rounded))
+                        .foregroundColor(.white)
+                        .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 3)
+
+                    Text("Avukatlık Sırrı & Biyometrik Koruma Kalkanı")
+                        .font(.headline)
+                        .foregroundColor(.white.opacity(0.95))
+                        .shadow(color: Color.black.opacity(0.2), radius: 4, x: 0, y: 2)
+
+                    Text("Özel Hukuk & Ajanda Asistanı")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(Color.white.opacity(0.2))
+                        .foregroundColor(.white)
+                        .clipShape(Capsule())
+                }
+
+                if let error = authService.errorMessage {
+                    Text(error)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .background(Color.black.opacity(0.4))
+                        .cornerRadius(12)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+
+                Spacer()
+
+                // Unlock Button (Crisp White Card with Deep Rose Text)
+                Button {
+                    Task {
+                        _ = await authService.authenticate()
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: authService.biometricType.contains("Face") ? "faceid" : "touchid")
+                            .font(.title2.weight(.bold))
+                        Text("\(authService.biometricType) ile Giriş Yap")
+                            .font(.headline.weight(.bold))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                    .background(Color.white)
+                    .foregroundColor(Color.pinkPrimary)
+                    .cornerRadius(18)
+                    .shadow(color: Color.black.opacity(0.25), radius: 12, x: 0, y: 6)
+                }
+                .padding(.horizontal, 28)
+
+                Text("Avukatlık Kanunu m. 36 ve KVKK uyarınca tüm veriler yalnızca bu cihazda korunur.")
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(.white.opacity(0.90))
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 24)
+                    .shadow(color: Color.black.opacity(0.2), radius: 2, x: 0, y: 1)
             }
-
-            Spacer()
-
-            Button {
-                Task {
-                    _ = await authService.authenticate()
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: authService.biometricType.contains("Face") ? "faceid" : "touchid")
-                        .font(.title3)
-                    Text("\(authService.biometricType) ile Aç")
-                        .fontWeight(.semibold)
-                }
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.blue)
-                .foregroundColor(.white)
-                .cornerRadius(14)
-            }
-            .padding(.horizontal, 32)
-
-            Text("Avukatlık Kanunu m. 36 ve KVKK uyarınca tüm veriler sadece bu cihazda korunur.")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-                .padding(.bottom, 20)
         }
-        .background(Color.appBackground)
     }
 }
 
+#if APP_MAIN
+@main
+#endif
 public struct AvukatAjandasiApp: App {
     public init() {}
 

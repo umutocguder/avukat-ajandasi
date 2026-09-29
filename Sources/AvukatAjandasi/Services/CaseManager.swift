@@ -11,17 +11,23 @@ import Combine
 /// Ensures 100% Local Data Custody on the device disk.
 public final class CaseManager: ObservableObject, @unchecked Sendable {
     @Published public var cases: [CaseFile] = []
+    @Published public var appointments: [ClientAppointment] = []
     @Published public var searchText: String = ""
     @Published public var selectedTypeFilter: CaseType? = nil
 
     private let storageFileName = "lexilaw_cases.json"
+    private let appointmentsStorageFileName = "lexilaw_appointments.json"
     private let fileManager = FileManager.default
     private let lock = NSLock()
 
     public init(preloadSampleDataIfEmpty: Bool = true) {
         loadFromDisk()
+        loadAppointmentsFromDisk()
         if cases.isEmpty && preloadSampleDataIfEmpty {
             seedSampleData()
+        }
+        if appointments.isEmpty && preloadSampleDataIfEmpty {
+            seedSampleAppointments()
         }
     }
 
@@ -146,6 +152,51 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
         return list.sorted { $0.calculatedDueDate < $1.calculatedDueDate }
     }
 
+    /// Alias for all active, non-completed procedural deadlines.
+    public var allUpcomingDeadlines: [LegalDeadline] {
+        allUrgentDeadlines
+    }
+
+    // MARK: - Client Appointments Operations
+
+    public func addAppointment(_ appointment: ClientAppointment) {
+        lock.lock()
+        defer {
+            lock.unlock()
+            saveAppointmentsToDisk()
+        }
+        appointments.append(appointment)
+        appointments.sort { $0.appointmentDate < $1.appointmentDate }
+    }
+
+    public func updateAppointment(_ appointment: ClientAppointment) {
+        lock.lock()
+        defer {
+            lock.unlock()
+            saveAppointmentsToDisk()
+        }
+        if let index = appointments.firstIndex(where: { $0.id == appointment.id }) {
+            appointments[index] = appointment
+            appointments.sort { $0.appointmentDate < $1.appointmentDate }
+        }
+    }
+
+    public func deleteAppointment(id: UUID) {
+        lock.lock()
+        defer {
+            lock.unlock()
+            saveAppointmentsToDisk()
+        }
+        appointments.removeAll { $0.id == id }
+    }
+
+    public var allUpcomingAppointments: [ClientAppointment] {
+        let now = Calendar.current.startOfDay(for: Date())
+        return appointments
+            .filter { $0.appointmentDate >= now && $0.status == .scheduled }
+            .sorted { $0.appointmentDate < $1.appointmentDate }
+    }
+
     // MARK: - Local Persistence (100% Local Data Custody)
 
     private func getStorageURL() -> URL {
@@ -185,9 +236,9 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
             fileNumber: "2024/112 E.",
             clientName: "Ahmet Yılmaz",
             date: calendar.date(byAdding: .day, value: 2, to: today) ?? today,
-            courtroom: "Salon 3 (Zemin Kat)",
+            courtroom: "İstanbul Adalet Sarayı (Çağlayan) B Blok Zemin Kat Duruşma Salonu 4",
             status: .scheduled,
-            interlocutoryOrders: "Bilirkişi ek raporunun dönüşü beklenmekte",
+            interlocutoryOrders: "1- Bilirkişi ek raporuna karşı beyan sunulması için taraflara 2 hafta kesin süre verilmesine,\n2- Mimar bilirkişiden ek açıklama istenmesine karar verildi.",
             notes: "Tanıklar salonda hazır edilecek"
         )
         let deadline1 = LegalDeadline(
@@ -227,10 +278,10 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
             fileNumber: "2024/85 E.",
             clientName: "Burak Kaya",
             date: calendar.date(byAdding: .day, value: 6, to: today) ?? today,
-            courtroom: "Büyük Duruşma Salonu",
+            courtroom: "İstanbul Adalet Sarayı (Çağlayan) A Blok 1. Kat Duruşma Salonu 2",
             status: .scheduled,
-            interlocutoryOrders: "HTS kayıtlarının Bilgi Teknolojileri Kurumu'ndan celbi bekleniyor",
-            notes: "Tahliye talepli dilekçe sunulacak"
+            interlocutoryOrders: "1- HTS kayıtlarının BTK'dan celbinin beklenilmesine,\n2- Sanık müdafiinin tahliye talebinin delil durumu gözetilerek reddine,\n3- Esas hakkındaki mütalaa için dosyanın savcılığa tevdiine karar verildi.",
+            notes: "Tahliye talepli savunma dilekçesi sunulacak"
         )
         let deadline2 = LegalDeadline(
             caseId: sampleCase2Id,
@@ -261,7 +312,148 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
             notes: "İddianame tebliğ alındı, savunma delilleri toplandı."
         )
 
-        cases = [case1, case2]
+        let sampleCase3Id = UUID()
+        let hearing3 = Hearing(
+            caseId: sampleCase3Id,
+            courtName: "İstanbul 12. Asliye Ticaret Mahkemesi",
+            fileNumber: "2024/314 E.",
+            clientName: "Boğaziçi Lojistik A.Ş.",
+            date: calendar.date(byAdding: .day, value: 14, to: today) ?? today,
+            courtroom: "İstanbul Adalet Sarayı (Çağlayan) C Blok 2. Kat Salon 14",
+            status: .scheduled,
+            interlocutoryOrders: "1- Ticari defter ve irsaliye kayıtlarının incelenmesi için 3 kişilik bilirkişi heyetine dosyanın tevdiine,\n2- Duruşmanın ertelenmesine karar verildi.",
+            notes: "Celse No: 4 • UYAP / CELSE Kaydı"
+        )
+        let deadline3 = LegalDeadline(
+            caseId: sampleCase3Id,
+            title: "Ticari Bilirkişi Raporuna İtiraz",
+            deadlineType: .civilExpertObjection,
+            serviceDate: today,
+            statutoryDurationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calculatedDueDate: calendar.date(byAdding: .day, value: 14, to: today) ?? today
+        )
+        let case3 = CaseFile(
+            id: sampleCase3Id,
+            fileNumber: "2024/314 E.",
+            courtName: "İstanbul 12. Asliye Ticaret Mahkemesi",
+            caseType: .commercial,
+            clientName: "Boğaziçi Lojistik A.Ş.",
+            clientPhone: "+905335557788",
+            clientRole: .plaintiff,
+            opponentName: "Mavi Marmara Dağıtım San. Ltd. Şti.",
+            opponentAttorney: "Av. Caner Erdem",
+            currentStage: .investigation,
+            subject: "Ticari Satımdan Kaynaklanan İtirazın İptali",
+            claimAmount: 840_000,
+            attorneyFee: 95_000,
+            paidFee: 45_000,
+            expensesAdvance: 12_000,
+            hearings: [hearing3],
+            deadlines: [deadline3],
+            notes: "CELSE UYAP dökümü üzerinden aktarıldı."
+        )
+
+        let sampleCase4Id = UUID()
+        let hearing4 = Hearing(
+            caseId: sampleCase4Id,
+            courtName: "Bakırköy 7. İş Mahkemesi",
+            fileNumber: "2024/482 E.",
+            clientName: "Zeynep Demir",
+            date: calendar.date(byAdding: .day, value: 21, to: today) ?? today,
+            courtroom: "Bakırköy Adalet Sarayı Ana Bina Zemin Kat Salon 7",
+            status: .scheduled,
+            interlocutoryOrders: "1- SGK İl Müdürlüğü'ne yazılan emsal ücret müzekkeresi akıbetinin sorulmasına,\n2- Gelecek celse taraf tanıklarının dinlenmesine karar verildi.",
+            notes: "Celse No: 3 • UYAP / CELSE Kaydı"
+        )
+        let deadline4 = LegalDeadline(
+            caseId: sampleCase4Id,
+            title: "İş Mahkemesi Tanık Listesi ve Delil Avansı",
+            deadlineType: .custom,
+            serviceDate: today,
+            statutoryDurationDays: 14,
+            isSubjectToJudicialRecess: false,
+            calculatedDueDate: calendar.date(byAdding: .day, value: 14, to: today) ?? today
+        )
+        let case4 = CaseFile(
+            id: sampleCase4Id,
+            fileNumber: "2024/482 E.",
+            courtName: "Bakırköy 7. İş Mahkemesi",
+            caseType: .labor,
+            clientName: "Zeynep Demir",
+            clientPhone: "+905329991122",
+            clientRole: .plaintiff,
+            opponentName: "Global Perakende Mağazacılık A.Ş.",
+            opponentAttorney: "Av. Selin Arslan",
+            currentStage: .investigation,
+            subject: "İşe İade, Kıdem, İhbar ve Fazla Mesai Alacakları",
+            claimAmount: 320_000,
+            attorneyFee: 50_000,
+            paidFee: 25_000,
+            expensesAdvance: 6_000,
+            hearings: [hearing4],
+            deadlines: [deadline4],
+            notes: "CELSE UYAP dökümü üzerinden aktarıldı."
+        )
+
+        cases = [case1, case2, case3, case4]
         saveToDisk()
     }
+
+    private func getAppointmentsStorageURL() -> URL {
+        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return documentsDirectory.appendingPathComponent(appointmentsStorageFileName)
+    }
+
+    public func saveAppointmentsToDisk() {
+        do {
+            let data = try JSONEncoder().encode(appointments)
+            try data.write(to: getAppointmentsStorageURL(), options: [.atomicWrite, .completeFileProtection])
+        } catch {
+            print("Failed to persist appointments locally: \(error)")
+        }
+    }
+
+    public func loadAppointmentsFromDisk() {
+        let url = getAppointmentsStorageURL()
+        guard fileManager.fileExists(atPath: url.path) else { return }
+        do {
+            let data = try Data(contentsOf: url)
+            appointments = try JSONDecoder().decode([ClientAppointment].self, from: data)
+        } catch {
+            print("Failed to decode local appointments: \(error)")
+        }
+    }
+
+    public func seedSampleAppointments() {
+        let calendar = Calendar.current
+        let today = Date()
+
+        let appt1 = ClientAppointment(
+            clientName: "Ahmet Yılmaz",
+            clientPhone: "+905551112233",
+            appointmentDate: calendar.date(byAdding: .day, value: 1, to: today) ?? today,
+            durationMinutes: 60,
+            topic: "Bilirkişi Raporu Değerlendirmesi & Savunma Stratejisi",
+            notes: "Mimar raporundaki eksik imalat bedelleri incelenecek.",
+            location: .office,
+            status: .scheduled
+        )
+
+        let appt2 = ClientAppointment(
+            clientName: "Selin Aksoy",
+            clientPhone: "+905328889900",
+            appointmentDate: calendar.date(byAdding: .day, value: 3, to: today) ?? today,
+            durationMinutes: 45,
+            topic: "İşe İade & Kıdem Tazminatı Protokol Görüşmesi",
+            notes: "Arabuluculuk tutanağı öncesi uzlaşma şartları belirlenecek.",
+            location: .online,
+            status: .scheduled
+        )
+
+        appointments = [appt1, appt2]
+        saveAppointmentsToDisk()
+    }
 }
+

@@ -10,14 +10,18 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Chronological hearing calendar with court session tracking and client messaging.
+/// High-contrast chronological hearing calendar with court session tracking, CELSE sync, and client messaging.
 public struct HearingCalendarView: View {
     @ObservedObject var caseManager: CaseManager
     @State private var showingWhatsAppSheet = false
     @State private var whatsAppTargetMessage = ""
     @State private var whatsAppTargetPhone = ""
+    @State private var isSyncingCelse = false
+    @State private var showingCelseAlert = false
+    @State private var celseAlertMessage = ""
 
     private let whatsAppConsultant = WhatsAppConsultant()
+    private let celseService = CelseSyncService()
 
     public init(caseManager: CaseManager) {
         self.caseManager = caseManager
@@ -25,40 +29,98 @@ public struct HearingCalendarView: View {
 
     public var body: some View {
         NavigationStack {
-            Group {
-                if caseManager.allUpcomingHearings.isEmpty {
-                    VStack(spacing: 12) {
-                        Spacer()
-                        Image(systemName: "calendar.badge.clock")
-                            .font(.system(size: 44))
-                            .foregroundColor(.secondary)
-                        Text("Yaklaşan Duruşma Bulunmuyor")
-                            .font(.headline)
-                        Text("Dava dosyalarınızın içine yeni duruşma günleri eklediğinizde burada listelenecektir.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 32)
-                        Spacer()
-                    }
-                } else {
-                    List {
-                        ForEach(caseManager.allUpcomingHearings) { hearing in
-                            HearingCalendarRow(
-                                hearing: hearing,
-                                onWhatsAppTap: {
-                                    sendWhatsAppNotice(for: hearing)
-                                },
-                                onStatusChange: { newStatus in
-                                    updateHearingStatus(hearing: hearing, newStatus: newStatus)
+            VStack(spacing: 0) {
+                // CELSE Sync Quick Banner
+                celseSyncBanner
+
+                Group {
+                    if caseManager.allUpcomingHearings.isEmpty {
+                        VStack(spacing: 14) {
+                            Spacer()
+                            Image(systemName: "calendar.badge.clock")
+                                .font(.system(size: 56))
+                                .foregroundColor(.pinkPrimary)
+
+                            Text("Yaklaşan Duruşma Bulunmuyor")
+                                .font(.headline.weight(.bold))
+                                .foregroundColor(.textPrimary)
+
+                            Text("Dava dosyalarınızın içine yeni celseler ekleyebilir ya da CELSE üzerinden duruşmaları çekebilirsiniz.")
+                                .font(.subheadline)
+                                .foregroundColor(.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+
+                            Button {
+                                syncWithCelse()
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if isSyncingCelse {
+                                        ProgressView().tint(.white)
+                                    } else {
+                                        Image(systemName: "arrow.triangle.2.circlepath")
+                                    }
+                                    Text("CELSE'den Duruşmaları Çek")
                                 }
-                            )
+                                .font(.subheadline.weight(.bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 14)
+                                .background(LinearGradient.pinkButtonGradient)
+                                .cornerRadius(14)
+                                .shadow(color: Color.pinkPrimary.opacity(0.2), radius: 6, x: 0, y: 3)
+                            }
+                            .padding(.top, 8)
+                            .disabled(isSyncingCelse)
+
+                            Spacer()
                         }
+                    } else {
+                        List {
+                            ForEach(caseManager.allUpcomingHearings) { hearing in
+                                HearingCalendarRow(
+                                    hearing: hearing,
+                                    onWhatsAppTap: {
+                                        sendWhatsAppNotice(for: hearing)
+                                    },
+                                    onStatusChange: { newStatus in
+                                        updateHearingStatus(hearing: hearing, newStatus: newStatus)
+                                    }
+                                )
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                            }
+                        }
+                        .adaptiveListStyle()
                     }
-                    .adaptiveListStyle()
                 }
             }
+            .background(Color.appBackground)
             .navigationTitle("Duruşma Ajandası")
+            .toolbar {
+                ToolbarItem(placement: .adaptiveTrailing) {
+                    Button {
+                        syncWithCelse()
+                    } label: {
+                        HStack(spacing: 4) {
+                            if isSyncingCelse {
+                                ProgressView()
+                                    .tint(.pinkPrimary)
+                            } else {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .foregroundColor(.pinkPrimary)
+                            }
+                        }
+                    }
+                    .disabled(isSyncingCelse)
+                }
+            }
+            .alert("CELSE Senkronizasyonu", isPresented: $showingCelseAlert) {
+                Button("Tamam", role: .cancel) {}
+            } message: {
+                Text(celseAlertMessage)
+            }
             .alert("WhatsApp Duruşma Bilgilendirmesi", isPresented: $showingWhatsAppSheet) {
                 Button("Gönder") {
                     if let url = whatsAppConsultant.createWhatsAppURL(
@@ -74,6 +136,50 @@ public struct HearingCalendarView: View {
             } message: {
                 Text(whatsAppTargetMessage)
             }
+        }
+    }
+
+    private var celseSyncBanner: some View {
+        HStack {
+            Image(systemName: "building.columns.fill")
+                .foregroundColor(.pinkPrimary)
+                .font(.subheadline)
+
+            Text("Adalet Bakanlığı CELSE Sistemi")
+                .font(.caption.weight(.bold))
+                .foregroundColor(.textPrimary)
+
+            Spacer()
+
+            Button {
+                syncWithCelse()
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Duruşmaları Çek")
+                    Image(systemName: "arrow.clockwise")
+                }
+                .font(.caption.weight(.bold))
+                .foregroundColor(.pinkPrimary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color.pinkPrimary.opacity(0.12))
+                .cornerRadius(8)
+            }
+            .disabled(isSyncingCelse)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color.cardBackground)
+        .overlay(Rectangle().frame(height: 1).foregroundColor(Color.cardBorder), alignment: .bottom)
+    }
+
+    private func syncWithCelse() {
+        Task {
+            isSyncingCelse = true
+            let report = await celseService.syncHearings(with: caseManager)
+            celseAlertMessage = report.message
+            showingCelseAlert = true
+            isSyncingCelse = false
         }
     }
 
@@ -104,15 +210,15 @@ struct HearingCalendarRow: View {
     let onStatusChange: (HearingStatus) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hearing.formattedDate)
-                        .font(.headline)
+                        .font(.headline.weight(.bold))
+                        .foregroundColor(.textPrimary)
                     Text(hearing.formattedTime)
-                        .font(.subheadline)
-                        .fontWeight(.bold)
-                        .foregroundColor(.blue)
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundColor(.pinkPrimary)
                 }
                 Spacer()
                 Menu {
@@ -124,48 +230,52 @@ struct HearingCalendarRow: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(hearing.status.rawValue)
-                            .font(.caption2)
-                            .fontWeight(.semibold)
+                            .font(.caption2.weight(.bold))
                         Image(systemName: "chevron.down")
                             .font(.caption2)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Color.blue.opacity(0.12))
-                    .foregroundColor(.blue)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.pinkPrimary.opacity(0.14))
+                    .foregroundColor(.pinkPrimary)
                     .clipShape(Capsule())
                 }
             }
 
             Divider()
+                .overlay(Color.cardBorder)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(hearing.courtName)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                Text(hearing.fileNumber)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                if !hearing.courtroom.isEmpty {
-                    Text("Salon: \(hearing.courtroom)")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.textPrimary)
+                HStack {
+                    Text(hearing.fileNumber)
+                        .font(.caption.weight(.medium))
+                        .foregroundColor(.textSecondary)
+                    if !hearing.courtroom.isEmpty {
+                        Text("•")
+                            .foregroundColor(.textSecondary)
+                        Text(hearing.courtroom)
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(.pinkPrimary)
+                    }
                 }
             }
 
             HStack {
                 Label(hearing.clientName, systemImage: "person.fill")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.textPrimary)
                 Spacer()
                 Button(action: onWhatsAppTap) {
                     HStack(spacing: 4) {
                         Image(systemName: "message.fill")
-                        Text("Müvekkile Bildir")
+                        Text("Müvekkile WhatsApp")
                     }
-                    .font(.caption2)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .font(.caption.weight(.bold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                     .background(Color.green)
                     .foregroundColor(.white)
                     .clipShape(Capsule())
@@ -173,6 +283,6 @@ struct HearingCalendarRow: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.vertical, 6)
+        .pinkCardStyle()
     }
 }

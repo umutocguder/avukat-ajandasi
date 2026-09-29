@@ -137,4 +137,82 @@ final class DeadlineCalculatorTests: XCTestCase {
 
         XCTAssertTrue(calculator.isTurkishFixedPublicHoliday(date, calendar: calendar))
     }
+
+    func testAllTurkishFixedPublicHolidays() {
+        let holidays: [(month: Int, day: Int)] = [
+            (1, 1),   // Yılbaşı
+            (4, 23),  // 23 Nisan
+            (5, 1),   // 1 Mayıs
+            (5, 19),  // 19 Mayıs
+            (7, 15),  // 15 Temmuz
+            (8, 30),  // 30 Ağustos
+            (10, 29)  // 29 Ekim
+        ]
+
+        for h in holidays {
+            var comp = DateComponents()
+            comp.year = 2026
+            comp.month = h.month
+            comp.day = h.day
+            let date = calendar.date(from: comp)!
+            XCTAssertTrue(
+                calculator.isTurkishFixedPublicHoliday(date, calendar: calendar),
+                "Failed to recognize holiday: \(h.day)/\(h.month)"
+            )
+        }
+
+        // Non-holiday (e.g. 15 March)
+        var nonHComp = DateComponents()
+        nonHComp.year = 2026
+        nonHComp.month = 3
+        nonHComp.day = 15
+        let nonHDate = calendar.date(from: nonHComp)!
+        XCTAssertFalse(calculator.isTurkishFixedPublicHoliday(nonHDate, calendar: calendar))
+    }
+
+    func testAdliTatilBoundaries() {
+        // Service on 6 July 2026 + 14 days = 20 July 2026 (First day of Adli Tatil) -> MUST extend to 7 September
+        var comp20 = DateComponents()
+        comp20.year = 2026; comp20.month = 7; comp20.day = 6
+        let serviceDate20 = calendar.date(from: comp20)!
+        let res20 = calculator.calculateDeadline(
+            serviceDate: serviceDate20,
+            durationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calendar: calendar
+        )
+        XCTAssertTrue(res20.isExtendedByJudicialRecess)
+        XCTAssertEqual(calendar.component(.month, from: res20.finalDueDate), 9)
+        XCTAssertEqual(calendar.component(.day, from: res20.finalDueDate), 7)
+
+        // Service on 20 June 2026 + 14 days = 4 July 2026 (Saturday -> rolls to Monday 6 July, well before Adli Tatil)
+        var compJune = DateComponents()
+        compJune.year = 2026; compJune.month = 6; compJune.day = 20
+        let serviceDateJune = calendar.date(from: compJune)!
+        let resJune = calculator.calculateDeadline(
+            serviceDate: serviceDateJune,
+            durationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calendar: calendar
+        )
+        XCTAssertFalse(resJune.isExtendedByJudicialRecess)
+        XCTAssertEqual(calendar.component(.month, from: resJune.finalDueDate), 7)
+        XCTAssertEqual(calendar.component(.day, from: resJune.finalDueDate), 6)
+    }
+
+    func testExplanationContent() {
+        var comp = DateComponents()
+        comp.year = 2026; comp.month = 7; comp.day = 10
+        let serviceDate = calendar.date(from: comp)!
+
+        let result = calculator.calculateDeadline(
+            serviceDate: serviceDate,
+            durationDays: 14,
+            isSubjectToJudicialRecess: true,
+            calendar: calendar
+        )
+
+        XCTAssertTrue(result.explanation.contains("HMK m. 104"))
+        XCTAssertTrue(result.explanation.contains("7 Eylül"))
+    }
 }
