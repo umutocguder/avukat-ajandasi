@@ -6,6 +6,7 @@
 
 import Foundation
 import Combine
+import CryptoKit
 
 /// Central storage and state manager for attorney case files, hearings, and deadlines.
 /// Ensures 100% Local Data Custody on the device disk.
@@ -209,6 +210,7 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
         do {
             let data = try JSONEncoder().encode(cases)
             try data.write(to: getStorageURL(), options: [.atomicWrite, .completeFileProtection])
+            createAutonomousBackup()
         } catch {
             print("Failed to persist case files locally: \(error)")
         }
@@ -410,6 +412,7 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
         do {
             let data = try JSONEncoder().encode(appointments)
             try data.write(to: getAppointmentsStorageURL(), options: [.atomicWrite, .completeFileProtection])
+            createAutonomousBackup()
         } catch {
             print("Failed to persist appointments locally: \(error)")
         }
@@ -454,6 +457,129 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
 
         appointments = [appt1, appt2]
         saveAppointmentsToDisk()
+    }
+
+    // MARK: - Autonomous Backup & Integrity System (Rule 17)
+
+    public struct BackupAuditEntry: Codable, Sendable {
+        public let timestamp: String
+        public let casesCount: Int
+        public let appointmentsCount: Int
+        public let sha256: String
+        public let backupFileName: String
+    }
+
+    public func getBackupDirectory() -> URL {
+        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let backupDir = documentsDirectory.appendingPathComponent("backups")
+        if !fileManager.fileExists(atPath: backupDir.path) {
+            try? fileManager.createDirectory(at: backupDir, withIntermediateDirectories: true)
+        }
+        return backupDir
+    }
+
+    @discardableResult
+    public func createAutonomousBackup() -> URL? {
+        let backupDir = getBackupDirectory()
+        let dateFormatter = ISO8601DateFormatter()
+        let nowString = dateFormatter.string(from: Date())
+        let cleanTimestamp = nowString.replacingOccurrences(of: ":", with: "-").replacingOccurrences(of: ".", with: "-")
+
+        struct BackupPayload: Codable {
+            let version: String
+            let timestamp: String
+            let casesCount: Int
+            let appointmentsCount: Int
+            let cases: [CaseFile]
+            let appointments: [ClientAppointment]
+        }
+
+        let payload = BackupPayload(
+            version: "1.0.0",
+            timestamp: nowString,
+            casesCount: cases.count,
+            appointmentsCount: appointments.count,
+            cases: cases,
+            appointments: appointments
+        )
+
+        do {
+            let data = try JSONEncoder().encode(payload)
+            let backupFile = backupDir.appendingPathComponent("lexilaw_backup_\(cleanTimestamp).json")
+            let latestFile = backupDir.appendingPathComponent("lexilaw_latest_backup.json")
+
+            try data.write(to: backupFile, options: [.atomicWrite, .completeFileProtection])
+            try data.write(to: latestFile, options: [.atomicWrite, .completeFileProtection])
+
+            let hashed = SHA256.hash(data: data)
+            let hashString = hashed.compactMap { String(format: "%02x", $0) }.joined()
+
+            let auditEntry = BackupAuditEntry(
+                timestamp: nowString,
+                casesCount: cases.count,
+                appointmentsCount: appointments.count,
+                sha256: hashString,
+                backupFileName: backupFile.lastPathComponent
+            )
+
+            let auditFile = backupDir.appendingPathComponent("lexilaw_checksums.json")
+            var logEntries: [BackupAuditEntry] = []
+            if let existingData = try? Data(contentsOf: auditFile),
+               let decoded = try? JSONDecoder().decode([BackupAuditEntry].self, from: existingData) {
+                logEntries = decoded
+            }
+            logEntries.insert(auditEntry, at: 0)
+            if logEntries.count > 30 {
+                logEntries = Array(logEntries.prefix(30))
+            }
+            if let logData = try? JSONEncoder().encode(logEntries) {
+                try? logData.write(to: auditFile, options: [.atomicWrite])
+            }
+
+            return latestFile
+        } catch {
+            print("[CaseManager Auto-Backup Error]: \(error)")
+            return nil
+        }
+    }
+
+    public func verifyBackupIntegrity() -> Bool {
+        let latestFile = getBackupDirectory().appendingPathComponent("lexilaw_latest_backup.json")
+        guard fileManager.fileExists(atPath: latestFile.path),
+              let data = try? Data(contentsOf: latestFile) else {
+            return false
+        }
+        struct QuickCheck: Codable {
+            let cases: [CaseFile]?
+            let appointments: [ClientAppointment]?
+        }
+        guard let check = try? JSONDecoder().decode(QuickCheck.self, from: data) else {
+            return false
+        }
+        return check.cases != nil && check.appointments != nil
+    }
+
+    public func restoreFromLatestBackup() -> Bool {
+        let latestFile = getBackupDirectory().appendingPathComponent("lexilaw_latest_backup.json")
+        guard fileManager.fileExists(atPath: latestFile.path),
+              let data = try? Data(contentsOf: latestFile) else {
+            return false
+        }
+        struct RestoreCheck: Codable {
+            let cases: [CaseFile]
+            let appointments: [ClientAppointment]
+        }
+        guard let restored = try? JSONDecoder().decode(RestoreCheck.self, from: data) else {
+            return false
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        self.cases = restored.cases
+        self.appointments = restored.appointments
+        saveToDisk()
+        saveAppointmentsToDisk()
+        return true
     }
 }
 

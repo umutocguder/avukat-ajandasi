@@ -33,3 +33,8 @@ Package.resolved
 logs/
 *.log
 *.jsonl
+
+# Autonomous Backups (Rule 17)
+backups/lexilaw_backup_*.json
+!backups/lexilaw_latest_backup.json
+!backups/lexilaw_checksums.json

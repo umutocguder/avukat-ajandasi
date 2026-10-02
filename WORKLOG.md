@@ -149,3 +149,27 @@ Kullanıcı talebi doğrultusunda uygulamanın adının **"elifi seviyorum"** ya
 - **Görev ve Amaç**: Projeye özgün vektör logo (`assets/logo.svg`) eklenmesi ve marka kimliği standardının sağlanması.
 - **Doğrulama**: 57 adet Swift birim/entegrasyon testi çalıştırıldı (swift test -> All Passed).
 - **Etkilenen Dosyalar**: `assets/logo.svg`, `WORKLOG.md`.
+
+---
+
+## 2026-10-03 00:48 - Otonom Dava ve Randevu Yedekleme ve Bütünlük Denetim Sistemi (Madde 17)
+- **Görev ve Amaç**: Canlıya çıkış ve veri güvenliği standardı (Madde 17) uyarınca, avukatlık ajandası yerel veri deposu (dava dosyaları, duruşmalar, yasal süreler ve müvekkil randevuları) için kullanıcının manuel müdahalesine gerek kalmaksızın çalışan otonom yedekleme (`createAutonomousBackup`), bütünlük denetimi (`verifyBackupIntegrity`) ve geri yükleme (`restoreFromLatestBackup`) motorunun kurulması.
+- **Teknik Kararlar ve Mimari Değişiklikler**:
+  - `Sources/AvukatAjandasi/Services/CaseManager.swift`:
+    - `createAutonomousBackup()` metodu eklendi: Her `saveToDisk()` ve `saveAppointmentsToDisk()` çağrısında anlık ISO8601 zaman damgalı JSON yedeği (`lexilaw_backup_*.json`) ve sabit işaretçi (`lexilaw_latest_backup.json`) oluşturulur.
+    - CryptoKit tabanlı SHA-256 sağlama toplamı (`sha256`) hesaplanarak `lexilaw_checksums.json` dosyasında son 30 yedeklik denetim günlüğü tutulur.
+    - `verifyBackupIntegrity()` ve `restoreFromLatestBackup()` fonksiyonları ile disk bütünlüğü ve geri yükleme mekanizmaları güvene alındı.
+  - `Tests/AvukatAjandasiTests/BackupTests.swift`:
+    - Otonom yedek oluşturma, disk bütünlük doğrulaması, geri yükleme ve SHA-256 log doğrulaması için 3 yeni birim testi yazıldı.
+  - `.gitignore`:
+    - Zaman damgalı anlık yedek dosyaları (`backups/lexilaw_backup_*.json`) yoksayılırken, son geçerli kopya (`lexilaw_latest_backup.json`) ve denetim logu (`lexilaw_checksums.json`) korunacak kurallar eklendi.
+- **Etkilenen Dosyalar ve Bileşenler**:
+  - [CaseManager.swift](file:///Users/umut/mycodespaces/avukat-ajandasi/Sources/AvukatAjandasi/Services/CaseManager.swift)
+  - [BackupTests.swift](file:///Users/umut/mycodespaces/avukat-ajandasi/Tests/AvukatAjandasiTests/BackupTests.swift)
+  - [.gitignore](file:///Users/umut/mycodespaces/avukat-ajandasi/.gitignore)
+  - [WORKLOG.md](file:///Users/umut/mycodespaces/avukat-ajandasi/WORKLOG.md)
+- **Mevcut Durum ve Doğrulama**:
+  - `swift test`: **12 Test Suite, 60 Test çalıştırıldı — 0 Hata / 0 Başarısızlık (%100 Başarı).**
+- **Sıradaki Adımlar**:
+  - Diğer projelerin durum kontrolünün yapılması ve ana `WORKLOG.md`'nin güncellenmesi.
+
