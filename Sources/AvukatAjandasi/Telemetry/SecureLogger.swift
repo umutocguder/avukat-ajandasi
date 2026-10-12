@@ -52,8 +52,24 @@ public final class SecureLogger: @unchecked Sendable {
     private let lock = NSLock()
     private let session: URLSession
 
+    public static var logDirectoryOverride: URL?
+
     public init(session: URLSession = .shared) {
         self.session = session
+        cleanLegacyDocumentsLogs()
+    }
+
+    private func cleanLegacyDocumentsLogs() {
+        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+        guard let docs = paths.first else { return }
+        let legacyLogFile = docs.appendingPathComponent("logs/telemetry_events.jsonl")
+        if fileManager.fileExists(atPath: legacyLogFile.path) {
+            try? fileManager.removeItem(at: legacyLogFile)
+            let legacyLogDir = docs.appendingPathComponent("logs")
+            if let contents = try? fileManager.contentsOfDirectory(atPath: legacyLogDir.path), contents.isEmpty {
+                try? fileManager.removeItem(at: legacyLogDir)
+            }
+        }
     }
 
     /// Logs a debug event.
@@ -122,9 +138,31 @@ public final class SecureLogger: @unchecked Sendable {
 
     /// Returns path to local JSON Lines file.
     public func getLocalLogFileURL() -> URL {
-        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let logsDir = documentsDirectory.appendingPathComponent("logs", isDirectory: true)
+        if let override = Self.logDirectoryOverride {
+            if !fileManager.fileExists(atPath: override.path) {
+                try? fileManager.createDirectory(at: override, withIntermediateDirectories: true)
+            }
+            return override.appendingPathComponent(logFileName)
+        }
+
+        #if os(iOS)
+        let paths = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+        let baseDir = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let logsDir = baseDir.appendingPathComponent("AvukatAjandasi/logs", isDirectory: true)
+        #else
+        // On macOS: Check if running inside project workspace (where Package.swift exists)
+        let currentDir = URL(fileURLWithPath: fileManager.currentDirectoryPath)
+        let isProjectWorkspace = fileManager.fileExists(atPath: currentDir.appendingPathComponent("Package.swift").path)
+        let logsDir: URL
+        if isProjectWorkspace {
+            logsDir = currentDir.appendingPathComponent("logs", isDirectory: true)
+        } else {
+            let paths = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            let baseDir = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+            logsDir = baseDir.appendingPathComponent("AvukatAjandasi/logs", isDirectory: true)
+        }
+        #endif
+
         if !fileManager.fileExists(atPath: logsDir.path) {
             try? fileManager.createDirectory(at: logsDir, withIntermediateDirectories: true)
         }

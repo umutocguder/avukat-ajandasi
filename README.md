@@ -1,6 +1,6 @@
 # Avukat Ajandası (LexiLaw) ⚖️📱
 
-> **Created by 11hopem (11 Hopem Software Ltd. Şti.)**  
+> **Created by 11Hopem**  
 > *Avukatlar için tasarlanmış, HMK/CMK yasal süre hesaplayıcılı, Face ID korumalı yerel iOS mobil uygulaması.*
 
 ---
@@ -61,5 +61,5 @@ swift test
 ---
 
 ## 🛡️ Yasal ve Gizlilik Bildirimi
-- **Mülkiyet**: Bu proje 11 Hopem Software Ltd. Şti. mülkiyetindedir.
+- **Mülkiyet**: Bu proje 11Hopem mülkiyetindedir.
 - **Sır Saklama**: Tüm dava, müvekkil ve duruşma kayıtları şifrelenmiş olarak cihazın yerel depolama alanında saklanır.

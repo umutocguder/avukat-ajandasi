@@ -173,3 +173,23 @@ Kullanıcı talebi doğrultusunda uygulamanın adının **"elifi seviyorum"** ya
 - **Sıradaki Adımlar**:
   - Diğer projelerin durum kontrolünün yapılması ve ana `WORKLOG.md`'nin güncellenmesi.
 
+---
+
+## 2026-10-07 14:15 - Kullanıcı Documents Klasörünün Temizlenmesi ve İzolasyonu
+
+- **Görev ve Amaç**: Kullanıcının kişisel `~/Documents` klasöründe veritabanı, yedek ve log dosyaları oluşturulması probleminin giderilmesi; loglama ve kalıcı depolama alanlarının izole edilmesi.
+- **Yapılan Değişiklikler**:
+  1. `SecureLogger.swift`:
+     - `.documentDirectory` kullanımı tamamen kaldırıldı.
+     - Proje çalışma alanında (macOS / dev / test) loglar doğrudan projenin kendi dizinindeki `logs/telemetry_events.jsonl` dosyasına yazılacak şekilde güncellendi (bu klasör `.gitignore` kapsamında korunmaktadır).
+     - iOS ortamında ve bağımsız çalıştırmalarda ise `Application Support/AvukatAjandasi/logs` güvenli sandbox alanı kullanıldı.
+     - Başlangıçta kullanıcı `~/Documents/logs` içindeki eski log dosyalarını otomatik temizleyen koruma eklendi.
+  2. `CaseManager.swift`:
+     - Dava, randevu ve yedek dosyaları için `.documentDirectory` kullanımı tamamen sonlandırıldı.
+     - Yerel depolama ve yedekleme dizini Apple standartlarına uygun olarak `~/Library/Application Support/AvukatAjandasi/` (ve iOS sandbox Application Support) altına taşındı.
+     - Kullanıcının `~/Documents` klasöründe daha önce oluşmuş olan `backups`, `lexilaw_cases.json` ve `lexilaw_appointments.json` dosyaları güvenli bir şekilde taşınarak `~/Documents` klasöründen tamamen silindi.
+- **Doğrulama**:
+  - `swift test`: 12 test süiti, 60 birim testi çalıştırıldı — **%100 Başarı**.
+  - `~/Documents` klasörü kontrol edildi: Uygulama tarafından hiçbir dosya veya dizin oluşturulmadığı teyit edildi.
+  - `xcodebuild`: iOS generic target için `** BUILD SUCCEEDED **`.
+

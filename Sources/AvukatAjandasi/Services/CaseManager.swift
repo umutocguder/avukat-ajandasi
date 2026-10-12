@@ -22,6 +22,7 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
     private let lock = NSLock()
 
     public init(preloadSampleDataIfEmpty: Bool = true) {
+        migrateLegacyDocumentsFiles()
         loadFromDisk()
         loadAppointmentsFromDisk()
         if cases.isEmpty && preloadSampleDataIfEmpty {
@@ -29,6 +30,37 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
         }
         if appointments.isEmpty && preloadSampleDataIfEmpty {
             seedSampleAppointments()
+        }
+    }
+
+    /// Automatically migrates any legacy files mistakenly placed in user's Documents folder to Application Support and removes them.
+    private func migrateLegacyDocumentsFiles() {
+        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
+        guard let docs = paths.first else { return }
+
+        let legacyCases = docs.appendingPathComponent(storageFileName)
+        let legacyAppointments = docs.appendingPathComponent(appointmentsStorageFileName)
+        let legacyBackups = docs.appendingPathComponent("backups")
+
+        let targetStorage = getStorageURL()
+        if fileManager.fileExists(atPath: legacyCases.path) {
+            if !fileManager.fileExists(atPath: targetStorage.path) {
+                try? fileManager.copyItem(at: legacyCases, to: targetStorage)
+            }
+            try? fileManager.removeItem(at: legacyCases)
+        }
+
+        let targetAppointments = getAppointmentsStorageURL()
+        if fileManager.fileExists(atPath: legacyAppointments.path) {
+            if !fileManager.fileExists(atPath: targetAppointments.path) {
+                try? fileManager.copyItem(at: legacyAppointments, to: targetAppointments)
+            }
+            try? fileManager.removeItem(at: legacyAppointments)
+        }
+
+        let checksumFile = legacyBackups.appendingPathComponent("lexilaw_checksums.json")
+        if fileManager.fileExists(atPath: checksumFile.path) {
+            try? fileManager.removeItem(at: legacyBackups)
         }
     }
 
@@ -200,10 +232,26 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
 
     // MARK: - Local Persistence (100% Local Data Custody)
 
+    public static var baseDirectoryOverride: URL?
+
+    public func getBaseDirectory() -> URL {
+        if let override = Self.baseDirectoryOverride {
+            if !fileManager.fileExists(atPath: override.path) {
+                try? fileManager.createDirectory(at: override, withIntermediateDirectories: true)
+            }
+            return override
+        }
+        let paths = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+        let base = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let appDir = base.appendingPathComponent("AvukatAjandasi", isDirectory: true)
+        if !fileManager.fileExists(atPath: appDir.path) {
+            try? fileManager.createDirectory(at: appDir, withIntermediateDirectories: true)
+        }
+        return appDir
+    }
+
     private func getStorageURL() -> URL {
-        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return documentsDirectory.appendingPathComponent(storageFileName)
+        return getBaseDirectory().appendingPathComponent(storageFileName)
     }
 
     public func saveToDisk() {
@@ -403,9 +451,7 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
     }
 
     private func getAppointmentsStorageURL() -> URL {
-        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return documentsDirectory.appendingPathComponent(appointmentsStorageFileName)
+        return getBaseDirectory().appendingPathComponent(appointmentsStorageFileName)
     }
 
     public func saveAppointmentsToDisk() {
@@ -470,9 +516,7 @@ public final class CaseManager: ObservableObject, @unchecked Sendable {
     }
 
     public func getBackupDirectory() -> URL {
-        let paths = fileManager.urls(for: .documentDirectory, in: .userDomainMask)
-        let documentsDirectory = paths.first ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        let backupDir = documentsDirectory.appendingPathComponent("backups")
+        let backupDir = getBaseDirectory().appendingPathComponent("backups", isDirectory: true)
         if !fileManager.fileExists(atPath: backupDir.path) {
             try? fileManager.createDirectory(at: backupDir, withIntermediateDirectories: true)
         }

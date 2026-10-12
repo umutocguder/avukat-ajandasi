@@ -7,7 +7,7 @@ Bu doküman, **Avukat Ajandası (LexiLaw)** iOS native mobil uygulama projesinin
 ## 1. Proje Kimliği ve Amacı
 - **Proje Adı**: Avukat Ajandası (LexiLaw)
 - **Hedef Platform**: iOS 17.0+ (iPhone Native) & macOS 14.0+ (Designed for iPad / Mac Catalyst ready)
-- **Geliştirici**: Umut Öçgüder <umutocgdr@gmail.com> / 11 Hopem Software Ltd. Şti.
+- **Geliştirici**: Umut Öçgüder <umutocgdr@gmail.com> / 11Hopem
 - **Bundle ID**: `com.11hopem.avukatajandasi`
 - **Amaç**: Türk Hukuku pratiğinde çalışan avukatlar için dava dosyası yönetimi, duruşma ajandası, yasal süre hesaplama motoru (HMK m. 104 Adli Tatil uzama kuralı dahil), Face ID ile korunan Avukatlık Sırrı kalkanı ve tek dokunuşla müvekkil WhatsApp duruşma bilgilendirme sistemi.
 
@@ -31,9 +31,9 @@ Bu doküman, **Avukat Ajandası (LexiLaw)** iOS native mobil uygulama projesinin
    - Her Swift dosyasının başında zorunlu telif hakkı başlığı yer alır:
      ```swift
      /**
-      * Created by 11hopem (11 Hopem Software Ltd. Şti.)
+      * Created by 11Hopem
       * Copyright (c) 2026 11hopem. All rights reserved.
-      * Licensed under 11 Hopem Software Proprietary License.
+      * Licensed under 11Hopem Proprietary License.
       */
      ```
 3. **Sıfır Test Edilmemiş Kod (Rule 8)**:
