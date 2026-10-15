@@ -28,6 +28,7 @@ Package.resolved
 *.p8
 *.p12
 *.mobileprovision
+*GoogleService-Info.plist
 
 # Telemetry & Logs
 logs/
