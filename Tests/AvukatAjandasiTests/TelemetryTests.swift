@@ -1,6 +1,6 @@
 /**
  * Created by 11Hopem
- * Copyright (c) 2026 11hopem. All rights reserved.
+ * Copyright (c) 2026 11Hopem. All rights reserved.
  * Licensed under 11Hopem Proprietary License.
  */
 
@@ -25,6 +25,16 @@ final class TelemetryTests: XCTestCase {
         XCTAssertTrue(scrubbed.contains("[PHONE_REDACTED]"))
     }
 
+    func testScrubCreditCardAndBearerToken() {
+        let text = "Kart: 4543 1234 5678 9012 ile Bearer eyJhbGciOi token kullanıldı"
+        let scrubbed = logger.scrubSensitiveData(text)
+
+        XCTAssertFalse(scrubbed.contains("4543 1234 5678 9012"))
+        XCTAssertFalse(scrubbed.contains("eyJhbGciOi"))
+        XCTAssertTrue(scrubbed.contains("***CARD_REDACTED***"))
+        XCTAssertTrue(scrubbed.contains("Bearer ***REDACTED***"))
+    }
+
     func testLocalLoggingAppend() {
         let testTag = "TestRun"
         let testMessage = "Verification test message for local JSONL custody."
@@ -47,18 +57,29 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(FirebaseEcosystemConfig.accountEmail, "umutocgdr@gmail.com")
         XCTAssertEqual(FirebaseEcosystemConfig.projectId, "hopem-software-cloud")
         XCTAssertEqual(FirebaseEcosystemConfig.bundleId, "com.11hopem.avukatajandasi")
+        XCTAssertTrue(FirebaseEcosystemConfig.firestoreBaseUrl.contains("hopem-software-cloud"))
     }
 
     func testLogLevelsAndMethods() {
         logger.debug("Debug message", tag: "Test")
         logger.warning("Warning message", tag: "Test")
         logger.error("Error message", tag: "Test")
+        logger.crash("App crash simulated", tag: "Test")
+        logger.security("Unauthorized access attempt", tag: "Auth")
+        logger.telemetry("Docket imported", tag: "CELSE")
+        logger.visitor("Case detail opened", tag: "UI")
+        logger.performance(metric: "sync_duration", durationMs: 145.2)
 
         let logFileURL = logger.getLocalLogFileURL()
         if let content = try? String(contentsOf: logFileURL, encoding: .utf8) {
             XCTAssertTrue(content.contains("Debug message"))
             XCTAssertTrue(content.contains("Warning message"))
             XCTAssertTrue(content.contains("Error message"))
+            XCTAssertTrue(content.contains("App crash simulated"))
+            XCTAssertTrue(content.contains("Unauthorized access attempt"))
+            XCTAssertTrue(content.contains("Docket imported"))
+            XCTAssertTrue(content.contains("Case detail opened"))
+            XCTAssertTrue(content.contains("Metric: sync_duration - 145.2ms"))
         } else {
             XCTFail("Could not read local log file")
         }
@@ -69,6 +90,7 @@ final class TelemetryTests: XCTestCase {
             level: .warning,
             tag: "Network",
             message: "CELSE timeout handled gracefully",
+            targetCollection: "app_logs",
             metadata: ["retryCount": "2"]
         )
 
@@ -77,6 +99,7 @@ final class TelemetryTests: XCTestCase {
 
         XCTAssertEqual(decoded.level, .warning)
         XCTAssertEqual(decoded.tag, "Network")
+        XCTAssertEqual(decoded.targetCollection, "app_logs")
         XCTAssertEqual(decoded.message, "CELSE timeout handled gracefully")
         XCTAssertEqual(decoded.metadata?["retryCount"], "2")
         XCTAssertEqual(decoded.projectId, FirebaseEcosystemConfig.projectId)

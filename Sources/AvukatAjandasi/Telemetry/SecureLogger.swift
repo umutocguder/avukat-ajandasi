@@ -1,6 +1,6 @@
 /**
  * Created by 11Hopem
- * Copyright (c) 2026 11hopem. All rights reserved.
+ * Copyright (c) 2026 11Hopem. All rights reserved.
  * Licensed under 11Hopem Proprietary License.
  */
 
@@ -13,6 +13,11 @@ public enum LogLevel: String, Codable, Sendable {
     case warning = "WARNING"
     case error = "ERROR"
     case fatal = "FATAL"
+    case crash = "CRASH"
+    case security = "SECURITY"
+    case telemetry = "TELEMETRY"
+    case visitor = "VISITOR"
+    case performance = "PERF"
 }
 
 /// A structured telemetry event logged locally and mirrored to Firebase.
@@ -20,6 +25,7 @@ public struct LogEvent: Codable, Sendable {
     public let timestamp: String
     public let level: LogLevel
     public let tag: String
+    public let targetCollection: String
     public let message: String
     public let metadata: [String: String]?
     public let appVersion: String
@@ -29,12 +35,14 @@ public struct LogEvent: Codable, Sendable {
         level: LogLevel,
         tag: String,
         message: String,
+        targetCollection: String = "app_logs",
         metadata: [String: String]? = nil
     ) {
         let formatter = ISO8601DateFormatter()
         self.timestamp = formatter.string(from: Date())
         self.level = level
         self.tag = tag
+        self.targetCollection = targetCollection
         self.message = message
         self.metadata = metadata
         self.appVersion = FirebaseEcosystemConfig.appVersion
@@ -51,6 +59,7 @@ public final class SecureLogger: @unchecked Sendable {
     private let logFileName = "telemetry_events.jsonl"
     private let lock = NSLock()
     private let session: URLSession
+    private var offlineQueue: [[String: Any]] = []
 
     public static var logDirectoryOverride: URL?
 
@@ -74,22 +83,50 @@ public final class SecureLogger: @unchecked Sendable {
 
     /// Logs a debug event.
     public func debug(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
-        log(level: .debug, tag: tag, message: message, metadata: metadata)
+        log(level: .debug, tag: tag, message: message, targetCollection: "app_logs", metadata: metadata)
     }
 
     /// Logs an informational event.
     public func info(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
-        log(level: .info, tag: tag, message: message, metadata: metadata)
+        log(level: .info, tag: tag, message: message, targetCollection: "app_logs", metadata: metadata)
     }
 
     /// Logs a warning event.
     public func warning(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
-        log(level: .warning, tag: tag, message: message, metadata: metadata)
+        log(level: .warning, tag: tag, message: message, targetCollection: "app_logs", metadata: metadata)
     }
 
     /// Logs an error or non-fatal exception event.
     public func error(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
-        log(level: .error, tag: tag, message: message, metadata: metadata)
+        log(level: .error, tag: tag, message: message, targetCollection: "app_logs", metadata: metadata)
+    }
+
+    /// Logs a crash or fatal application event.
+    public func crash(_ message: String, tag: String = "App", metadata: [String: String]? = nil) {
+        log(level: .crash, tag: tag, message: message, targetCollection: "crash_logs", metadata: metadata)
+    }
+
+    /// Logs a security audit event.
+    public func security(_ message: String, tag: String = "Security", metadata: [String: String]? = nil) {
+        log(level: .security, tag: tag, message: message, targetCollection: "security_audit_logs", metadata: metadata)
+    }
+
+    /// Logs a telemetry / usage metric event.
+    public func telemetry(_ message: String, tag: String = "Telemetry", metadata: [String: String]? = nil) {
+        log(level: .telemetry, tag: tag, message: message, targetCollection: "telemetry_logs", metadata: metadata)
+    }
+
+    /// Logs a client/visitor analytics event.
+    public func visitor(_ message: String, tag: String = "Visitor", metadata: [String: String]? = nil) {
+        log(level: .visitor, tag: tag, message: message, targetCollection: "visitor_logs", metadata: metadata)
+    }
+
+    /// Logs execution duration for latency tracking.
+    public func performance(metric: String, durationMs: Double, metadata: [String: String]? = nil) {
+        var meta = metadata ?? [:]
+        meta["metric"] = metric
+        meta["durationMs"] = String(format: "%.2f", durationMs)
+        log(level: .performance, tag: "Performance", message: "Metric: \(metric) - \(durationMs)ms", targetCollection: "telemetry_logs", metadata: meta)
     }
 
     /// Core logging method: writes to local JSONL and dispatches non-blocking cloud reporting.
@@ -97,16 +134,32 @@ public final class SecureLogger: @unchecked Sendable {
         level: LogLevel,
         tag: String,
         message: String,
+        targetCollection: String = "app_logs",
         metadata: [String: String]? = nil
     ) {
         // Scrub any sensitive data (Avukatlık Kanunu m. 36 privacy compliance)
         let sanitizedMessage = scrubSensitiveData(message)
-        let event = LogEvent(level: level, tag: tag, message: sanitizedMessage, metadata: metadata)
+        var sanitizedMeta: [String: String]? = nil
+        if let meta = metadata {
+            var scrubbedDict: [String: String] = [:]
+            for (k, v) in meta {
+                scrubbedDict[k] = scrubSensitiveData(v)
+            }
+            sanitizedMeta = scrubbedDict
+        }
+
+        let event = LogEvent(
+            level: level,
+            tag: tag,
+            message: sanitizedMessage,
+            targetCollection: targetCollection,
+            metadata: sanitizedMeta
+        )
 
         // 1. Local Data Custody (Append to JSON Lines file)
         appendLocalLog(event)
 
-        // 2. Non-blocking cloud telemetry dispatch
+        // 2. Non-blocking Cloud Firestore REST telemetry dispatch
         dispatchCloudReport(event)
     }
 
@@ -169,19 +222,45 @@ public final class SecureLogger: @unchecked Sendable {
         return logsDir.appendingPathComponent(logFileName)
     }
 
-    /// Dispatches telemetry payload to Firebase endpoint asynchronously.
+    /// Dispatches telemetry payload to Cloud Firestore REST API endpoint asynchronously.
     private func dispatchCloudReport(_ event: LogEvent) {
-        guard let url = URL(string: FirebaseEcosystemConfig.cloudLoggingEndpoint) else { return }
+        let firestoreUrlString = "\(FirebaseEcosystemConfig.firestoreBaseUrl)/\(event.targetCollection)?key=\(FirebaseEcosystemConfig.apiKey)"
+        guard let url = URL(string: firestoreUrlString) else { return }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.timeoutInterval = 5.0
+        request.timeoutInterval = 3.0
+
+        var fields: [String: Any] = [
+            "timestamp": ["stringValue": event.timestamp],
+            "level": ["stringValue": event.level.rawValue],
+            "tag": ["stringValue": event.tag],
+            "appName": ["stringValue": FirebaseEcosystemConfig.appName],
+            "appVersion": ["stringValue": event.appVersion],
+            "projectId": ["stringValue": event.projectId],
+            "message": ["stringValue": String(event.message.prefix(1000))]
+        ]
+
+        if let meta = event.metadata, !meta.isEmpty {
+            if let metaData = try? JSONSerialization.data(withJSONObject: meta),
+               let metaString = String(data: metaData, encoding: .utf8) {
+                fields["metadata"] = ["stringValue": String(metaString.prefix(1000))]
+            }
+        }
+
+        let bodyPayload: [String: Any] = ["fields": fields]
 
         do {
-            request.httpBody = try JSONEncoder().encode(event)
-            let task = session.dataTask(with: request) { _, _, _ in
-                // Intentionally ignore network errors; logging must be completely non-blocking
+            request.httpBody = try JSONSerialization.data(withJSONObject: bodyPayload)
+            let task = session.dataTask(with: request) { [weak self] _, response, error in
+                if error != nil, let self = self {
+                    self.lock.lock()
+                    if self.offlineQueue.count < 50 {
+                        self.offlineQueue.append(bodyPayload)
+                    }
+                    self.lock.unlock()
+                }
             }
             task.resume()
         } catch {
@@ -190,8 +269,20 @@ public final class SecureLogger: @unchecked Sendable {
     }
 
     public func scrubSensitiveData(_ input: String) -> String {
-        // Email address regex
+        // Bearer tokens
         var result = input.replacingOccurrences(
+            of: "Bearer\\s+[A-Za-z0-9\\-._~+/]+=*",
+            with: "Bearer ***REDACTED***",
+            options: .regularExpression
+        )
+        // Credit cards
+        result = result.replacingOccurrences(
+            of: "\\b(?:\\d{4}[ -]?){3}\\d{4}\\b",
+            with: "***CARD_REDACTED***",
+            options: .regularExpression
+        )
+        // Email address regex
+        result = result.replacingOccurrences(
             of: "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
             with: "[EMAIL_REDACTED]",
             options: .regularExpression
