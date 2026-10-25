@@ -39,3 +39,19 @@ logs/
 backups/lexilaw_backup_*.json
 !backups/lexilaw_latest_backup.json
 !backups/lexilaw_checksums.json
+
+# 11Hopem Security & Secrets Shield
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.cert
+*.crt
+*.pkcs12
+*credentials*.json
+*service-account*.json
+secrets.json
+secrets.plist
+*.keystore
+id_rsa*
+id_ed25519*
