@@ -43,7 +43,7 @@ final class AppointmentModelTests: XCTestCase {
 
     func testAppointmentFormattingAndIsUpcoming() {
         var components = DateComponents()
-        components.year = 2026
+        components.year = 2027
         components.month = 11
         components.day = 5
         components.hour = 14
@@ -63,7 +63,7 @@ final class AppointmentModelTests: XCTestCase {
 
         XCTAssertEqual(appt.formattedTime, "14:30")
         XCTAssertTrue(appt.formattedDateTime.contains("14:30"))
-        XCTAssertTrue(appt.formattedDateTime.contains("2026"))
+        XCTAssertTrue(appt.formattedDateTime.contains("2027"))
 
         // Scheduled in future -> isUpcoming == true
         XCTAssertTrue(appt.isUpcoming)
