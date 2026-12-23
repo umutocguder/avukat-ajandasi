@@ -28,7 +28,7 @@
 4. **Avukatlık Sırrı ve Biyometrik Kalkan (`BiometricAuthService`)**:
    - Avukatlık Kanunu m. 36 (Sır Saklama Yükümlülüğü) ve KVKK gereği Face ID / Touch ID kilit katmanı.
    - Telefon başkasının eline geçtiğinde veya uygulama arka plana alındığında ekranı koruyan gizlilik kalkanı.
-   - **%100 Local Data Custody**: Müvekkil verileri kesinlikle cihaz dışına çıkarılmaz.
+   - **Local Data Custody**: Müvekkil verileri kesinlikle cihaz dışına çıkarılmaz.
 
 5. **Müvekkile Tek Dokunuşla WhatsApp Bilgilendirmesi (`WhatsAppConsultant`)**:
    - Duruşma sonrasında tek dokunuşla müvekkilin telefonuna resmi, anlaşılır ve şık bir duruşma özeti WhatsApp mesajı gönderir.
