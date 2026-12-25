@@ -11,7 +11,7 @@ import Foundation
 public struct FirebaseEcosystemConfig: Sendable {
     public static let projectId = "hopem-software-cloud"
     public static let projectNumber = "691994382715"
-    public static let appName = "Avukat Ajandası (LexiLaw)"
+    public static let appName = "11Hearings"
     public static let bundleId = "com.11hopem.avukatajandasi"
     public static let googleAppId = "1:691994382715:ios:c0b9b10ad64a2e0f232dde"
     public static let apiKey = "AIzaSyDzrpB6HxJFyi6qBtjldlS9OcJrGuJwF8s"

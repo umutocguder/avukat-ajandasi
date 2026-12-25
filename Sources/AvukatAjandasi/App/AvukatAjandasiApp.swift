@@ -6,7 +6,7 @@
 
 import SwiftUI
 
-/// Main application entry point for 'elifi seviyorum' (Avukat Ajandası).
+/// Main application entry point for 'elifi seviyorum' (11Hearings).
 public struct MainTabView: View {
     @StateObject private var caseManager = CaseManager()
 

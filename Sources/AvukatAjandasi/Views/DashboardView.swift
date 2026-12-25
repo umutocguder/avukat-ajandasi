@@ -346,7 +346,7 @@ public struct DashboardView: View {
                 Image(systemName: "heart.fill")
                     .foregroundColor(.pinkPrimary)
                     .font(.subheadline)
-                Text("elifi seviyorum — Avukat Ajandası")
+                Text("elifi seviyorum — 11Hearings")
                     .font(.footnote.weight(.bold))
                     .foregroundColor(.pinkPrimary)
             }

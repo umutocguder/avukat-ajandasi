@@ -1,11 +1,11 @@
-# Avukat Ajandası (LexiLaw) — Development & Architectural Guidelines
+# 11Hearings — Development & Architectural Guidelines
 
-Bu doküman, **Avukat Ajandası (LexiLaw)** iOS native mobil uygulama projesinin mimari standartlarını, kodlama kurallarını ve geliştirme süreçlerini belirler.
+Bu doküman, **11Hearings** iOS native mobil uygulama projesinin mimari standartlarını, kodlama kurallarını ve geliştirme süreçlerini belirler.
 
 ---
 
 ## 1. Proje Kimliği ve Amacı
-- **Proje Adı**: Avukat Ajandası (LexiLaw)
+- **Proje Adı**: 11Hearings
 - **Hedef Platform**: iOS 17.0+ (iPhone Native) & macOS 14.0+ (Designed for iPad / Mac Catalyst ready)
 - **Geliştirici**: Umut Öçgüder / 11Hopem
 - **Bundle ID**: `com.11hopem.avukatajandasi`

@@ -1,4 +1,4 @@
-# Worklog: Avukat Ajandası (LexiLaw)
+# Worklog: 11Hearings
 
 Tüm geliştirme geçmişi, mimari kararlar ve test adımları bu dokümanda "AI Handoff Ready" formatında tutulmaktadır.
 
@@ -193,3 +193,9 @@ Kullanıcı talebi doğrultusunda uygulamanın adının **"elifi seviyorum"** ya
   - `~/Documents` klasörü kontrol edildi: Uygulama tarafından hiçbir dosya veya dizin oluşturulmadığı teyit edildi.
   - `xcodebuild`: iOS generic target için `** BUILD SUCCEEDED **`.
 
+
+### [2026-12-25 12:10] - Ürün Adı: 11Hearings
+- **Karar**: Umut, 11Hopem ürün ailesi kuralına (11 + İngilizce çoğul kelime) göre "Avukat Ajandası (LexiLaw)" yerine **11Hearings** adını seçti.
+- **Değişen**: README, AGENTS, CI sürüm başlığı, `FirebaseEcosystemConfig.appName` ve Dashboard alt yazısı.
+- **Bilerek değişmeyen**: Bundle ID, `AvukatAjandasi` hedef/modül adı ve `lexilaw_*.json` dosyaları (kayıtlı veriler korunur), telefonda görünen "elifi seviyorum" adı, logo ve depo adı.
+- **Doğrulama**: `swift test`, 61 test geçti.

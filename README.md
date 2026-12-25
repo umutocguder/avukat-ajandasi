@@ -1,4 +1,4 @@
-# Avukat Ajandası (LexiLaw) ⚖️📱
+# 11Hearings ⚖️📱
 
 > **Created by 11Hopem**  
 > *Avukatlar için tasarlanmış, HMK/CMK yasal süre hesaplayıcılı, Face ID korumalı yerel iOS mobil uygulaması.*
@@ -7,7 +7,7 @@
 
 ## 🎯 Projenin Amacı
 
-**Avukat Ajandası**, Türk yargı pratiğinde aktif olarak duruşmalara giren, dava takip eden ve müvekkil yöneten avukatların iş akışını cebinden güvenle yönetmesi için geliştirilmiştir.
+**11Hearings**, Türk yargı pratiğinde aktif olarak duruşmalara giren, dava takip eden ve müvekkil yöneten avukatların iş akışını cebinden güvenle yönetmesi için geliştirilmiştir.
 
 ### ✨ Öne Çıkan Temel Özellikler
 
